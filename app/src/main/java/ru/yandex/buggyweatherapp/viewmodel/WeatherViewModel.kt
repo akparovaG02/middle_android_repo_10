@@ -12,20 +12,17 @@ import ru.yandex.buggyweatherapp.repository.WeatherRepository
 import java.util.Timer
 import java.util.TimerTask
 
-// АРХИТЕКТУРА: Используем AndroidViewModel для доступа к Application context без утечек памяти.
 class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     
-    // SOLID: Репозитории должны внедряться, но для примера инициализируем их здесь правильно.
     private val weatherRepository = WeatherRepository()
     private val locationRepository = LocationRepository(application)
     
     val weatherData = MutableLiveData<WeatherData>()
-    val currentLocation = MutableLiveData<Location>()
+    val currentLocation = MutableLiveData<Location?>()
     val isLoading = MutableLiveData<Boolean>()
-    val error = MutableLiveData<String>()
+    val error = MutableLiveData<String?>()
     val cityName = MutableLiveData<String>()
     
-    // УТЕЧКА РЕСУРСОВ: Заменяем Timer на корутину в viewModelScope для автоматической отмены.
     private var refreshJob: Job? = null
     
     fun initialize() {
@@ -52,7 +49,6 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
     
     fun getWeatherForLocation(location: Location) {
-        // ОШИБКА ПОТОКОВ: Используем viewModelScope для выполнения сетевых запросов.
         viewModelScope.launch {
             isLoading.value = true
             val result = weatherRepository.getWeatherData(location)
@@ -102,7 +98,6 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
     
     fun toggleFavorite() {
-        // ОШИБКА СОСТОЯНИЯ: WeatherData иммутабельна, создаем новую копию.
         weatherData.value?.let {
             weatherData.value = it.copy(isFavorite = !it.isFavorite)
         }
@@ -111,6 +106,5 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         super.onCleared()
         locationRepository.stopLocationUpdates()
-        // refreshJob отменится автоматически, так как он запущен в viewModelScope.
     }
 }

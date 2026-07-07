@@ -19,8 +19,6 @@ import ru.yandex.buggyweatherapp.viewmodel.WeatherViewModel
 
 class MainActivity : ComponentActivity() {
     
-    // АРХИТЕКТУРА: Используем делегат viewModels() для правильного управления жизненным циклом ViewModel.
-    // Она переживет смену конфигурации (поворот экрана).
     private val weatherViewModel: WeatherViewModel by viewModels()
     
     private val locationPermissionRequest = registerForActivityResult(

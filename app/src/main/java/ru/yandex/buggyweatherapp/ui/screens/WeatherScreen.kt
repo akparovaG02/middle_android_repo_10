@@ -124,7 +124,6 @@ fun WeatherCard(
             
             Spacer(modifier = Modifier.height(8.dp))
             
-            // ПРИНЦИПЫ COMPOSE: Использование строковых ресурсов было бы лучше, но здесь исправляем конкатенацию.
             Text(
                 text = "Temperature: ${weather.temperature}°C",
                 style = MaterialTheme.typography.bodyLarge

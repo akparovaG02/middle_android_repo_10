@@ -8,14 +8,12 @@ import android.util.Log
 import java.util.concurrent.CopyOnWriteArrayList
 
 class LocationTracker private constructor(context: Context) {
-    
     companion object {
         @Volatile
         private var instance: LocationTracker? = null
         
         fun getInstance(context: Context): LocationTracker {
             return instance ?: synchronized(this) {
-                // УТЕЧКА ПАМЯТИ: Singleton должен использовать applicationContext.
                 instance ?: LocationTracker(context.applicationContext).also { instance = it }
             }
         }
@@ -60,7 +58,6 @@ class LocationTracker private constructor(context: Context) {
         }
     }
     
-    // УТЕЧКА РЕСУРСОВ: Добавлен метод для остановки отслеживания.
     fun stopTracking() {
         locationManager.removeUpdates(locationListener)
     }
@@ -74,8 +71,6 @@ class LocationTracker private constructor(context: Context) {
     }
     
     private fun notifyListeners(location: ru.yandex.buggyweatherapp.model.Location) {
-        // Так как listeners вызываются из onLocationChanged (Main thread в данном случае), Handler не обязателен,
-        // но оставим для безопасности если вызов придет с другого потока.
         for (listener in listeners) {
             listener(location)
         }

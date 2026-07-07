@@ -9,7 +9,6 @@ import java.net.URL
 
 object ImageLoader {
     
-    // ПАМЯТЬ: Используем LruCache вместо обычного HashMap для предотвращения OOM (Out Of Memory).
     private val maxMemory = (Runtime.getRuntime().maxMemory() / 1024).toInt()
     private val cacheSize = maxMemory / 8
     private val imageCache = object : LruCache<String, Bitmap>(cacheSize) {
@@ -18,8 +17,7 @@ object ImageLoader {
         }
     }
     
-    // УТЕЧКА ПАМЯТИ: Удален viewReferences HashMap, который удерживал ссылки на ImageView и вызывал утечки Activity.
-    
+
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     suspend fun loadImage(url: String): Bitmap? = withContext(Dispatchers.IO) {
@@ -49,7 +47,6 @@ object ImageLoader {
             return
         }
         
-        // ПОТОКИ: Используем CoroutineScope вместо создания новых неконтролируемых Thread.
         scope.launch {
             val bitmap = loadImage(url)
             if (bitmap != null) {

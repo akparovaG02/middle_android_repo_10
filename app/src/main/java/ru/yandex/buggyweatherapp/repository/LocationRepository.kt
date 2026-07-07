@@ -11,7 +11,6 @@ import java.util.Locale
 class LocationRepository(
     context: Context
 ) {
-    // УТЕЧКА ПАМЯТИ: Использование applicationContext вместо Activity context предотвращает утечки памяти.
     private val appContext = context.applicationContext
     private val fusedLocationClient: FusedLocationProviderClient = 
         LocationServices.getFusedLocationProviderClient(appContext)
@@ -43,12 +42,10 @@ class LocationRepository(
                 .setMinUpdateIntervalMillis(5000)
                 .build()
             
-            // УТЕЧКА РЕСУРСОВ: Сохраняем callback, чтобы иметь возможность остановить обновления.
             locationCallback = object : LocationCallback() {
                 override fun onLocationResult(locationResult: LocationResult) {
                     locationResult.lastLocation?.let { location ->
                         callback(Location(location.latitude, location.longitude))
-                        // Останавливаем обновления после получения первого результата для экономии энергии.
                         stopLocationUpdates()
                     }
                 }

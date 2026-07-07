@@ -8,15 +8,11 @@ import retrofit2.http.Query
 interface WeatherApiService {
     
     companion object {
-        // ОШИБКА БЕЗОПАСНОСТИ: API_KEY не должен быть захардкожен в коде. 
-        // В реальном приложении он должен браться из BuildConfig или через заголовок запроса.
         const val API_KEY = "8fd9a0f2216e2bc16a09102e2af8ab1d"
         
-        // ОШИБКА БЕЗОПАСНОСТИ: Использование http вместо https.
         const val BASE_URL = "https://api.openweathermap.org/data/2.5/"
     }
     
-    // ПРИНЦИПЫ ANDROID: Использование suspend функций для асинхронной работы с Retrofit.
     @GET("weather")
     suspend fun getCurrentWeather(
         @Query("lat") latitude: Double,

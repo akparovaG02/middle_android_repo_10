@@ -10,12 +10,9 @@ class WeatherRepository {
     
     private val weatherApi = RetrofitInstance.weatherApi
     
-    // ПРИНЦИПЫ ANDROID: Переход на корутины (suspend) вместо Callback для упрощения асинхронного кода.
     suspend fun getWeatherData(location: Location): Result<WeatherData> {
         return try {
-            // ОШИБКА ПОТОКОВ: call.execute() блокировал текущий поток. 
-            // Теперь используем suspend функцию Retrofit.
-            val response = weatherApi.getCurrentWeather(location.latitude, location.longitude)
+           val response = weatherApi.getCurrentWeather(location.latitude, location.longitude)
             
             if (response.isSuccessful && response.body() != null) {
                 val weatherData = parseWeatherData(response.body()!!, location)
