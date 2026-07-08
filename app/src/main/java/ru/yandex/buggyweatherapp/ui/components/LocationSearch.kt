@@ -8,25 +8,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import ru.yandex.buggyweatherapp.api.RetrofitInstance
-import ru.yandex.buggyweatherapp.repository.LocationRepository
-import ru.yandex.buggyweatherapp.repository.WeatherRepository
+import ru.yandex.buggyweatherapp.viewmodel.WeatherViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationSearch(
     onCitySearch: (String) -> Unit,
@@ -43,7 +31,7 @@ fun LocationSearch(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             leadingIcon = {
-                IconButton(onClick = { onLocationRequest() }) {
+                IconButton(onClick = onLocationRequest) {
                     Icon(Icons.Default.LocationOn, contentDescription = "Get current location")
                 }
             },
@@ -66,14 +54,10 @@ fun LocationSearch(
     }
 }
 
+// Переделал: теперь не создаем объекты внутри, а прокидываем действия во ViewModel
 @Composable
-fun LocationSearchWithDirectApiCall() {
-    val context = LocalContext.current
+fun LocationSearchWithViewModel(viewModel: WeatherViewModel) {
     var searchText by remember { mutableStateOf("") }
-    
-    
-    val weatherRepository = WeatherRepository()
-    val locationRepository = LocationRepository(context)
     
     OutlinedTextField(
         value = searchText,
@@ -85,12 +69,18 @@ fun LocationSearchWithDirectApiCall() {
         trailingIcon = {
             IconButton(onClick = { 
                 if (searchText.isNotBlank()) {
-                    
-                    weatherRepository.getWeatherByCity(searchText) { weatherData, error -> }
+                    // Теперь логика там, где ей место — во ViewModel
+                    viewModel.searchWeatherByCity(searchText)
                 }
             }) {
                 Icon(Icons.Default.Search, contentDescription = "Search")
             }
-        }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { 
+            if (searchText.isNotBlank()) {
+                viewModel.searchWeatherByCity(searchText)
+            }
+        })
     )
 }

@@ -1,57 +1,36 @@
 package ru.yandex.buggyweatherapp.viewmodel
 
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import ru.yandex.buggyweatherapp.WeatherApplication
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
 import ru.yandex.buggyweatherapp.model.Location
 import ru.yandex.buggyweatherapp.model.WeatherData
 import ru.yandex.buggyweatherapp.repository.LocationRepository
 import ru.yandex.buggyweatherapp.repository.WeatherRepository
-import ru.yandex.buggyweatherapp.utils.ImageLoader
 import java.util.Timer
 import java.util.TimerTask
 
-class WeatherViewModel : ViewModel() {
-    
-    
-    private lateinit var activityContext: Context
-    
+class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     
     private val weatherRepository = WeatherRepository()
-    private val locationRepository by lazy { 
-        LocationRepository(activityContext)
-    }
-    
+    private val locationRepository = LocationRepository(application)
     
     val weatherData = MutableLiveData<WeatherData>()
-    val currentLocation = MutableLiveData<Location>()
+    val currentLocation = MutableLiveData<Location?>()
     val isLoading = MutableLiveData<Boolean>()
-    val error = MutableLiveData<String>()
+    val error = MutableLiveData<String?>()
     val cityName = MutableLiveData<String>()
     
+    private var refreshJob: Job? = null
     
-    private val coroutineScope = CoroutineScope(Dispatchers.Main + Job())
-    
-    
-    private var refreshTimer: Timer? = null
-    
-    
-    fun initialize(context: Context) {
-        this.activityContext = context
-        fetchCurrentLocationWeather()
-        
-        
-        startAutoRefresh()
+    fun initialize() {
+        if (weatherData.value == null) {
+            fetchCurrentLocationWeather()
+            startAutoRefresh()
+        }
     }
-    
     
     fun fetchCurrentLocationWeather() {
         isLoading.value = true
@@ -60,11 +39,7 @@ class WeatherViewModel : ViewModel() {
         locationRepository.getCurrentLocation { location ->
             if (location != null) {
                 currentLocation.value = location
-                
-                
-                val cityNameFromLocation = locationRepository.getCityNameFromLocation(location)
-                cityName.value = cityNameFromLocation
-                
+                cityName.value = locationRepository.getCityNameFromLocation(location)
                 getWeatherForLocation(location)
             } else {
                 isLoading.value = false
@@ -74,19 +49,15 @@ class WeatherViewModel : ViewModel() {
     }
     
     fun getWeatherForLocation(location: Location) {
-        isLoading.value = true
-        error.value = null
-        
-        weatherRepository.getWeatherData(location) { data, exception ->
+        viewModelScope.launch {
+            isLoading.value = true
+            val result = weatherRepository.getWeatherData(location)
             
-            Handler(Looper.getMainLooper()).post {
-                isLoading.value = false
-                
-                if (data != null) {
-                    weatherData.value = data
-                } else {
-                    error.value = exception?.message ?: "Unknown error"
-                }
+            isLoading.value = false
+            result.onSuccess { data ->
+                weatherData.value = data
+            }.onFailure { exception ->
+                error.value = exception.message ?: "Unknown error"
             }
         }
     }
@@ -97,61 +68,43 @@ class WeatherViewModel : ViewModel() {
             return
         }
         
-        isLoading.value = true
-        error.value = null
-        
-        
-        weatherRepository.getWeatherByCity(city) { data, exception ->
+        viewModelScope.launch {
+            isLoading.value = true
+            error.value = null
+            
+            val result = weatherRepository.getWeatherByCity(city)
             
             isLoading.value = false
-            
-            if (data != null) {
+            result.onSuccess { data ->
                 weatherData.value = data
                 cityName.value = data.cityName
                 currentLocation.value = Location(0.0, 0.0, data.cityName)
-            } else {
-                error.value = exception?.message ?: "Unknown error"
+            }.onFailure { exception ->
+                error.value = exception.message ?: "Unknown error"
             }
         }
     }
     
-    
-    fun formatTemperature(temp: Double): String {
-        return "${temp.toInt()}°C"
-    }
-    
-    
-    fun loadWeatherIcon(iconCode: String) {
-        coroutineScope.launch {
-            val iconUrl = "https://openweathermap.org/img/wn/$iconCode@2x.png"
-            ImageLoader.loadImage(iconUrl)
-        }
-    }
-    
-    
     private fun startAutoRefresh() {
-        refreshTimer = Timer()
-        refreshTimer?.scheduleAtFixedRate(object : TimerTask() {
-            override fun run() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            while (isActive) {
+                delay(60000) // 1 минута
                 currentLocation.value?.let { location ->
                     getWeatherForLocation(location)
                 }
             }
-        }, 60000, 60000)
-    }
-    
-    
-    fun toggleFavorite() {
-        weatherData.value?.let {
-            it.isFavorite = !it.isFavorite
-            
-            weatherData.value = it
         }
     }
     
+    fun toggleFavorite() {
+        weatherData.value?.let {
+            weatherData.value = it.copy(isFavorite = !it.isFavorite)
+        }
+    }
     
     override fun onCleared() {
         super.onCleared()
-        
+        locationRepository.stopLocationUpdates()
     }
 }
